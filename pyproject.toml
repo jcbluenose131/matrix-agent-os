@@ -1,0 +1,29 @@
+[project]
+name = "matrix-agent-os"
+version = "0.1.0"
+description = "Local-first multi-agent MCP infrastructure, tri-protocol local/xAI gateway, GPU mutex arbiter, and production vertical agents."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.8"]
+
+[tool.pytest.ini_options]
+pythonpath = [
+    "packages/openmymemo-mcp",
+    "packages/strata-gateway",
+    "packages/vram-arbiter",
+    "packages/legaltech-mcp",
+    "packages/chief-of-staff",
+]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501", "E402", "F401", "F841"]

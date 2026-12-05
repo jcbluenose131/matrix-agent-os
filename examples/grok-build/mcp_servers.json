@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "openmymemo": {
+      "command": "python",
+      "args": ["-m", "openmymemo_mcp", "--mcp-stdio"],
+      "env": {
+        "OPENMYMEMO_HOME": "~/.openmymemo",
+        "OPENMYMEMO_PLATFORM": "grok-build",
+        "PYTHONUTF8": "1"
+      }
+    },
+    "legaltech": {
+      "command": "python",
+      "args": ["-m", "legaltech_mcp.mcp_server"],
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    }
+  }
+}

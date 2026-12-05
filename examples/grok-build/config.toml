@@ -1,0 +1,18 @@
+# Day-1 Ready Grok Build CLI configuration (~/.grok/config.toml)
+# Routes coding & long-context synthesis through local Strata Gateway (port 18900),
+# which transparently balances local 125B MoE inference and xAI Grok API overflow.
+
+[provider]
+name = "strata-hybrid-gateway"
+base_url = "http://127.0.0.1:18900/v1"
+api_key_env = "STRATA_GATEWAY_KEY"
+default_model = "xai/grok-4"
+
+[mcp.servers.openmymemo]
+command = "python"
+args = ["-m", "openmymemo_mcp", "--mcp-stdio"]
+env = { OPENMYMEMO_HOME = "~/.openmymemo", OPENMYMEMO_PLATFORM = "grok-build" }
+
+[mcp.servers.legaltech]
+command = "python"
+args = ["-m", "legaltech_mcp.mcp_server"]
