@@ -4,7 +4,13 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from chief_of_staff.clinical_conflicts import ClinicalConflictEngine, RegimenItem
+import pytest
+from chief_of_staff.clinical_conflicts import (
+    ClinicalConflictEngine,
+    IngredientSpec,
+    RegimenItem,
+    validate_regimen_item,
+)
 from chief_of_staff.models import Loop, Proposal, Trip
 from chief_of_staff.radar_and_gatekeeper import DeadlineRadar, EditorialGatekeeper, VaultConflictWatchdog
 from chief_of_staff.store import SecretaryStore
@@ -145,3 +151,80 @@ def test_deadline_radar_integrates_vault_conflict_watchdog(tmp_path: Path) -> No
     conflict_cards = [c for c in cards if c.category == "vault_conflict"]
     assert len(conflict_cards) == 1
     assert "2 conflict copy(ies)" in conflict_cards[0].title
+
+
+def test_zero_blind_intake_gate_blocks_web_summary_laundering() -> None:
+    """Fail-closed gate must reject verified=True when backed only by a web summary."""
+    laundered = RegimenItem(
+        name="Synthetic Creatine Blend",
+        kind="supplement",
+        hour_of_day=13.0,
+        full_ingredients=("creatine monohydrate",),
+        label_evidence_type="web_summary",
+        full_ingredients_verified=True,
+    )
+    with pytest.raises(ValueError, match="Zero-Blind-Intake"):
+        validate_regimen_item(laundered)
+
+    # Explicit quarantine downgrades verified flag instead of silently accepting it
+    quarantined = validate_regimen_item(laundered, allow_unverified=True)
+    assert quarantined.full_ingredients_verified is False
+
+    # Physical back-label photo with verbatim ingredient list passes cleanly
+    verified = validate_regimen_item(
+        RegimenItem(
+            name="Synthetic Pure Creatine",
+            kind="supplement",
+            hour_of_day=13.0,
+            full_ingredients=("Creatine Monohydrate 5000mg",),
+            label_evidence_type="back_label_photo",
+            full_ingredients_verified=True,
+        )
+    )
+    assert verified.full_ingredients_verified is True
+
+
+def test_undisclosed_premix_ul_audit_and_radar_hydration(tmp_path: Path) -> None:
+    """Undisclosed premix doses (amount=None) must never be silently skipped or produce a false green audit."""
+    engine = ClinicalConflictEngine()
+    regimen = [
+        RegimenItem(
+            name="Synthetic Creatine + Undisclosed Vitamin Premix",
+            kind="supplement",
+            hour_of_day=13.0,
+            status="active",
+            label_evidence_type="front_photo_only",
+            full_ingredients_verified=False,
+            active_specs=(
+                IngredientSpec("creatine", 5000.0, "mg"),
+                IngredientSpec("vitamin_c", None, "mg", undisclosed_dose=True),
+                IngredientSpec("vitamin_a", None, "mcg", undisclosed_dose=True),
+                IngredientSpec("vitamin_k", None, "mcg", undisclosed_dose=True),
+            ),
+        ),
+        RegimenItem(
+            name="Synthetic Sealed Backup Tub",
+            kind="supplement",
+            hour_of_day=13.0,
+            status="stock",
+            label_evidence_type="web_summary",
+            full_ingredients_verified=False,
+            active_specs=(IngredientSpec("creatine", 5000.0, "mg"),),
+        ),
+    ]
+
+    ul_report = engine.evaluate_ul_exposure(regimen)
+    assert ul_report["is_complete_audit"] is False
+    assert "vitamin_c" in ul_report["undisclosed_nutrients"]
+    assert "vitamin_k" in ul_report["undisclosed_nutrients"]
+    warning_types = {(w["nutrient"], w["type"]) for w in ul_report["warnings"]}
+    assert ("vitamin_c", "UNDISCLOSED_DOSE_WARNING") in warning_types
+    assert ("vitamin_k", "UNDISCLOSED_HIGH_RISK_NUTRIENT") in warning_types
+
+    # Both active (unverified + undisclosed) and stock (unverified) must hydrate as Tier-1 radar cards
+    store = SecretaryStore(db_path=str(tmp_path / "cos_intake.db"))
+    radar = DeadlineRadar(store=store)
+    cards = radar.scan(now=datetime(2026, 12, 8, 14, 0), regimen=regimen)
+    intake_cards = [c for c in cards if c.source_ref.startswith("clinical:INTAKE-")]
+    assert len(intake_cards) == 3
+    assert all(c.tier == 1 and c.category == "clinical_safety" for c in intake_cards)

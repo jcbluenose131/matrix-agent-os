@@ -61,6 +61,21 @@ class HealthHydrationConnector:
                     source_ref=f"clinical:{f['rule_id']}",
                 )
             )
+        for alert in self.engine.audit_intake_integrity(regimen):
+            cid = f"clinical:{alert['rule_id']}:{alert['scope']}:{alert['item']}"
+            cards.append(
+                DeadlineCard(
+                    card_id=cid,
+                    tier=1,
+                    category="clinical_safety",
+                    title=f"Intake Integrity Alert: {alert['item']} ({alert['status']})",
+                    deadline_str="IMMEDIATE",
+                    time_status="immediate",
+                    summary=alert["mechanism"],
+                    suggested_action=alert["recommendation"],
+                    source_ref=f"clinical:{alert['rule_id']}",
+                )
+            )
         return cards
 
 
