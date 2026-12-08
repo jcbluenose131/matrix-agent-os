@@ -6,7 +6,7 @@ from pathlib import Path
 
 from chief_of_staff.clinical_conflicts import ClinicalConflictEngine, RegimenItem
 from chief_of_staff.models import Loop, Proposal, Trip
-from chief_of_staff.radar_and_gatekeeper import DeadlineRadar, EditorialGatekeeper
+from chief_of_staff.radar_and_gatekeeper import DeadlineRadar, EditorialGatekeeper, VaultConflictWatchdog
 from chief_of_staff.store import SecretaryStore
 
 
@@ -96,3 +96,52 @@ def test_cross_module_hydration_dormancy_and_4_gate_editorial_filter(tmp_path: P
         interruption_score=0.95,
     )
     assert gk.evaluate(p_taboo).gate_verdict == "BLOCKED_TABOO"
+
+
+def test_vault_conflict_watchdog_filename_only_and_gatekeeper_exemption(tmp_path: Path) -> None:
+    vault_dir = tmp_path / "vault_sync"
+    vault_dir.mkdir()
+    (vault_dir / "vault.kdbx").write_bytes(b"\x03\xd9\xa2\x9a\x00" * 4)
+
+    watchdog = VaultConflictWatchdog(vault_dir, primary_filename="vault.kdbx")
+    # Clean state -> zero alerts
+    assert watchdog.scan(now=datetime(2026, 12, 8, 8, 0)) == []
+
+    # Simulate a NAS/cloud dual-write conflict copy
+    (vault_dir / "vault_Phone_Conflict.kdbx").write_bytes(b"opaque-ciphertext")
+    alerts = watchdog.scan(now=datetime(2026, 12, 8, 8, 0))
+    assert len(alerts) == 1
+    assert alerts[0].tier == 1
+    assert alerts[0].category == "vault_conflict"
+    assert "vault_Phone_Conflict.kdbx" in alerts[0].summary
+
+    # Verify VAULT_CONFLICT bypasses EditorialGatekeeper anti-nag filter
+    store = SecretaryStore(db_path=str(tmp_path / "cos_vault.db"))
+    gk = EditorialGatekeeper(store=store)
+    prop = Proposal(
+        fingerprint=gk.make_fingerprint("vault:vault.kdbx", "Sync conflict"),
+        dossier_key="security",
+        circle_type="VAULT_CONFLICT",
+        title="Encrypted vault sync conflict copy detected",
+        requires_user_reply=True,
+        interruption_score=0.4,
+    )
+    assert gk.evaluate(prop).gate_verdict == "PROACTIVE_SHIELD"
+
+
+def test_deadline_radar_integrates_vault_conflict_watchdog(tmp_path: Path) -> None:
+    vault_dir = tmp_path / "vault_sync"
+    vault_dir.mkdir()
+    (vault_dir / "vault.kdbx").write_bytes(b"primary")
+    (vault_dir / "vault (1).kdbx").write_bytes(b"conflict-1")
+    (vault_dir / "vault (2).kdbx").write_bytes(b"conflict-2")
+
+    store = SecretaryStore(db_path=str(tmp_path / "cos_radar.db"))
+    radar = DeadlineRadar(
+        store=store,
+        vault_watchdog=VaultConflictWatchdog(vault_dir, primary_filename="vault.kdbx"),
+    )
+    cards = radar.scan(now=datetime(2026, 12, 8, 9, 0))
+    conflict_cards = [c for c in cards if c.category == "vault_conflict"]
+    assert len(conflict_cards) == 1
+    assert "2 conflict copy(ies)" in conflict_cards[0].title

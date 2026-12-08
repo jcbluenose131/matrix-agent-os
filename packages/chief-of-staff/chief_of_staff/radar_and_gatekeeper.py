@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import os
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from chief_of_staff.clinical_conflicts import ClinicalConflictEngine, RegimenItem
@@ -62,6 +64,56 @@ class HealthHydrationConnector:
         return cards
 
 
+class VaultConflictWatchdog:
+    """Filename-only zero-knowledge watchdog detecting cloud/NAS sync conflict copies for encrypted vaults.
+
+    Strictly inspects directory filenames via `os.listdir` — NEVER opens, reads, or decrypts
+    vault contents. Any matching extension other than `primary_filename` raises a Tier-1 alert.
+    """
+
+    def __init__(
+        self,
+        vault_dir: str | Path,
+        *,
+        primary_filename: str = "vault.kdbx",
+        extensions: tuple[str, ...] = (".kdbx",),
+    ) -> None:
+        self.vault_dir = Path(vault_dir)
+        self.primary_filename = primary_filename
+        self.extensions = tuple(ext.lower() for ext in extensions)
+
+    def scan(self, *, now: datetime | None = None) -> list[DeadlineCard]:
+        if not self.vault_dir.is_dir():
+            return []
+        try:
+            entries = sorted(
+                fn for fn in os.listdir(self.vault_dir)
+                if any(fn.lower().endswith(ext) for ext in self.extensions)
+            )
+        except OSError:
+            return []
+        conflicts = [fn for fn in entries if fn != self.primary_filename]
+        if not conflicts:
+            return []
+        ref = now or datetime.now()
+        preview = ", ".join(conflicts[:5])
+        if len(conflicts) > 5:
+            preview += f" (+{len(conflicts) - 5} more)"
+        return [
+            DeadlineCard(
+                card_id="vault_sync_conflict_alert",
+                tier=1,
+                category="vault_conflict",
+                title=f"Encrypted Vault Sync Conflict: {len(conflicts)} conflict copy(ies) detected",
+                deadline_str=ref.strftime("%Y-%m-%d"),
+                time_status="today",
+                summary=f"Detected sync conflict copies alongside {self.primary_filename}: {preview}.",
+                suggested_action=f"Open {self.primary_filename} in KeePassXC -> Database -> Merge from Database -> save and remove conflict copy.",
+                source_ref=f"vault:{self.primary_filename}",
+            )
+        ]
+
+
 class DeadlineRadar:
     """Zero-token deterministic horizon scanner across Loops, Trips, and hydrated Connectors."""
 
@@ -69,9 +121,11 @@ class DeadlineRadar:
         self,
         store: SecretaryStore,
         health_connector: HealthHydrationConnector | None = None,
+        vault_watchdog: VaultConflictWatchdog | None = None,
     ) -> None:
         self.store = store
         self.health_connector = health_connector or HealthHydrationConnector()
+        self.vault_watchdog = vault_watchdog
 
     def scan(
         self,
@@ -85,6 +139,10 @@ class DeadlineRadar:
         # 1. Hydrate cross-module clinical safety alerts
         if regimen:
             cards.extend(self.health_connector.collect_alerts(regimen))
+
+        # 1.5. Zero-knowledge filename-only encrypted vault conflict watchdog
+        if self.vault_watchdog is not None:
+            cards.extend(self.vault_watchdog.scan(now=ref))
 
         # 2. Scan active SQLite loops with due_date / hard_deadline
         for loop in self.store.list_loops(status="open"):
@@ -193,8 +251,8 @@ class EditorialGatekeeper:
             proposal.gate_reason = "Already delivered/dismissed; suppressed duplicate."
             return proposal
 
-        # Gate 2.5: Hard Deadline & Clinical Safety Exemption
-        if proposal.circle_type in ("DEADLINE_ALERT", "DEADLINE_OVERDUE", "CLINICAL_SAFETY"):
+        # Gate 2.5: Hard Deadline, Clinical Safety & Vault Conflict Exemption
+        if proposal.circle_type in ("DEADLINE_ALERT", "DEADLINE_OVERDUE", "CLINICAL_SAFETY", "VAULT_CONFLICT"):
             proposal.gate_verdict = "PROACTIVE_SHIELD"
             proposal.delivery_status = "pending"
             proposal.gate_reason = "Safety/deadline exemption approved for immediate delivery."
@@ -228,4 +286,5 @@ __all__ = [
     "Proposal",
     "RegimenItem",
     "Trip",
+    "VaultConflictWatchdog",
 ]
