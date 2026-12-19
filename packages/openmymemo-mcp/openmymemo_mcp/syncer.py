@@ -1366,6 +1366,12 @@ def run_mcp_stdio(syncer: MatrixCoarseMirrorSyncer) -> int:
                                     "Returns latest OpenMyMemo memories, active Matrix Kanban tasks, per-task handoff cards, "
                                     "and .omo plans. Call proactively when user implies recent context or continuation."
                                 ),
+                                "annotations": {
+                                    "readOnlyHint": True,
+                                    "destructiveHint": False,
+                                    "idempotentHint": True,
+                                    "openWorldHint": False,
+                                },
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": {
@@ -1380,6 +1386,12 @@ def run_mcp_stdio(syncer: MatrixCoarseMirrorSyncer) -> int:
                                     "Store a cross-platform memory in OpenMyMemo hot NVMe buffer with provenance tagging, "
                                     "automatic anti-duplication consolidation, and non-blocking background vectorization/sync."
                                 ),
+                                "annotations": {
+                                    "readOnlyHint": False,
+                                    "destructiveHint": False,
+                                    "idempotentHint": False,
+                                    "openWorldHint": False,
+                                },
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": {
@@ -1395,6 +1407,12 @@ def run_mcp_stdio(syncer: MatrixCoarseMirrorSyncer) -> int:
                             {
                                 "name": "openmymemo_supersede",
                                 "description": "Supersede or hard-delete an obsolete/duplicate memory record and purge its vector.",
+                                "annotations": {
+                                    "readOnlyHint": False,
+                                    "destructiveHint": True,
+                                    "idempotentHint": False,
+                                    "openWorldHint": False,
+                                },
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": {
@@ -1412,6 +1430,12 @@ def run_mcp_stdio(syncer: MatrixCoarseMirrorSyncer) -> int:
                             {
                                 "name": "openmymemo_recall",
                                 "description": "Search curated memories in OpenMyMemo hot buffer",
+                                "annotations": {
+                                    "readOnlyHint": True,
+                                    "destructiveHint": False,
+                                    "idempotentHint": True,
+                                    "openWorldHint": False,
+                                },
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": {"query": {"type": "string"}},

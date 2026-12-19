@@ -26,6 +26,12 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "legal_mask_pii",
         "description": "Reversibly redact personal identifiable information (IDs, phones, emails, bank accounts, party names) before sending legal facts to a cloud LLM.",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -38,6 +44,12 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "legal_audit_egress",
         "description": "Audit outbound prompt text to guarantee zero unmasked PII leaks to external cloud LLMs.",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {"text": {"type": "string"}},
@@ -47,6 +59,12 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "legal_resolve_conflict",
         "description": "Resolve 7-tier statutory hierarchy precedence and cross-codal concurrence (patent/trade secret/labor/cross-border).",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -60,6 +78,12 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "legal_check_limitations",
         "description": "Compute statutory limitations and preclusion countdowns with interruption protocols.",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -73,6 +97,12 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "legal_verify_statute",
         "description": "Verify whether a cited statute and article exist in the local SQLite legal corpus to prevent LLM citation hallucinations.",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -86,6 +116,12 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "legal_calc_court_fee",
         "description": "Calculate progressive civil litigation court fees and procedural track (small_claim / summary / ordinary).",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {

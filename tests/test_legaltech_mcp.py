@@ -35,8 +35,68 @@ def test_mcp_jsonrpc_handshake_and_tools(tmp_path: Path) -> None:
 
     list_resp = handle_rpc_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     assert list_resp is not None
-    names = {t["name"] for t in list_resp["result"]["tools"]}
-    assert {"legal_mask_pii", "legal_audit_egress", "legal_resolve_conflict", "legal_verify_statute", "legal_calc_court_fee"} <= names
+    tools = list_resp["result"]["tools"]
+    names = {t["name"] for t in tools}
+    expected_tools = {
+        "legal_mask_pii",
+        "legal_audit_egress",
+        "legal_resolve_conflict",
+        "legal_check_limitations",
+        "legal_verify_statute",
+        "legal_calc_court_fee",
+    }
+    assert expected_tools == names
+    for tool in tools:
+        ann = tool["annotations"]
+        for hint in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"):
+            assert isinstance(ann[hint], bool)
+        assert ann["readOnlyHint"] is True
+        assert ann["destructiveHint"] is False
+        assert ann["idempotentHint"] is True
+        assert ann["openWorldHint"] is False
+
+    # PII redaction & egress audit via MCP tools/call
+    mask_resp = handle_rpc_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 21,
+            "method": "tools/call",
+            "params": {
+                "name": "legal_mask_pii",
+                "arguments": {"text": "Contact demo@example.com or 0912-345-678."},
+            },
+        }
+    )
+    masked_text = json.loads(mask_resp["result"]["content"][0]["text"])["masked_text"]
+    audit_resp = handle_rpc_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 22,
+            "method": "tools/call",
+            "params": {"name": "legal_audit_egress", "arguments": {"text": masked_text}},
+        }
+    )
+    assert json.loads(audit_resp["result"]["content"][0]["text"])["is_safe"] is True
+
+    # Statutory limitations radar via MCP tools/call
+    lim_resp = handle_rpc_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 23,
+            "method": "tools/call",
+            "params": {
+                "name": "legal_check_limitations",
+                "arguments": {
+                    "category": "contract",
+                    "start_date": "2020-01-01",
+                    "reference_date": "2026-12-19",
+                },
+            },
+        }
+    )
+    lim_data = json.loads(lim_resp["result"]["content"][0]["text"])
+    assert lim_resp["result"]["isError"] is False
+    assert isinstance(lim_data, dict)
 
     # Conflict precedence: Patent Act (special statute) must outrank Civil Code (general statute)
     conf_resp = handle_rpc_request(

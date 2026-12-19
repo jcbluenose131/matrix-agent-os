@@ -87,3 +87,105 @@ def test_coarse_mirror_sync_coalesces_into_topic_files(tmp_path: Path, monkeypat
     decisions_md = mirror_dir / "decisions.md"
     assert decisions_md.is_file()
     assert "Zero-VRAM invariant" in decisions_md.read_text(encoding="utf-8")
+
+
+def test_mcp_stdio_tools_list_annotations_and_dispatch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify all 4 OpenMyMemo MCP tools expose explicit boolean annotations and work end-to-end."""
+    import io
+    import json
+    import sys
+
+    from openmymemo_mcp.syncer import run_mcp_stdio
+
+    monkeypatch.setenv("OPENMYMEMO_DISABLE_SEMANTIC", "1")
+    monkeypatch.setenv("OPENMYMEMO_DISABLE_BG_WORKER", "1")
+    monkeypatch.setenv("OPENMYMEMO_PLATFORM", "antigravity")
+
+    syncer = MatrixCoarseMirrorSyncer(
+        hot_dir=tmp_path / "hot",
+        mirror_dir=tmp_path / "mirror",
+        wsl_dir=tmp_path / "wsl_mirror",
+    )
+
+    requests = [
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+        {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {
+                "name": "openmymemo_remember",
+                "arguments": {"content": "Annotation test record", "topic_group": "decisions"},
+            },
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {"name": "openmymemo_recall", "arguments": {"query": "Annotation test"}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {"name": "openmymemo_briefing", "arguments": {"limit": 3}},
+        },
+    ]
+    fake_stdin = io.StringIO("\n".join(json.dumps(r) for r in requests) + "\n")
+    fake_stdout = io.StringIO()
+    monkeypatch.setattr(sys, "stdin", fake_stdin)
+    monkeypatch.setattr(sys, "stdout", fake_stdout)
+    assert run_mcp_stdio(syncer) == 0
+
+    responses = [json.loads(line) for line in fake_stdout.getvalue().splitlines() if line.strip()]
+    assert len(responses) == 4
+
+    tools = responses[0]["result"]["tools"]
+    by_name = {t["name"]: t for t in tools}
+    assert set(by_name) == {
+        "openmymemo_briefing",
+        "openmymemo_remember",
+        "openmymemo_supersede",
+        "openmymemo_recall",
+    }
+    for t in tools:
+        ann = t["annotations"]
+        for hint in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"):
+            assert isinstance(ann[hint], bool)
+    assert by_name["openmymemo_briefing"]["annotations"]["readOnlyHint"] is True
+    assert by_name["openmymemo_recall"]["annotations"]["readOnlyHint"] is True
+    assert by_name["openmymemo_remember"]["annotations"]["readOnlyHint"] is False
+    assert by_name["openmymemo_remember"]["annotations"]["destructiveHint"] is False
+    assert by_name["openmymemo_supersede"]["annotations"]["destructiveHint"] is True
+
+    remembered = json.loads(responses[1]["result"]["content"][0]["text"])
+    recalled = json.loads(responses[2]["result"]["content"][0]["text"])
+    briefed = json.loads(responses[3]["result"]["content"][0]["text"])
+    assert recalled[0]["record_id"] == remembered["record_id"]
+    assert "recent_memories" in briefed
+
+    # Explicitly exercise openmymemo_supersede via MCP stdio
+    fake_stdin2 = io.StringIO(
+        json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 5,
+                "method": "tools/call",
+                "params": {
+                    "name": "openmymemo_supersede",
+                    "arguments": {
+                        "old_record_id": remembered["record_id"],
+                        "new_content": "Superseded annotation test record",
+                    },
+                },
+            }
+        )
+        + "\n"
+    )
+    fake_stdout2 = io.StringIO()
+    monkeypatch.setattr(sys, "stdin", fake_stdin2)
+    monkeypatch.setattr(sys, "stdout", fake_stdout2)
+    assert run_mcp_stdio(syncer) == 0
+    sup_resp = json.loads(fake_stdout2.getvalue().splitlines()[0])
+    sup_data = json.loads(sup_resp["result"]["content"][0]["text"])
+    assert sup_data["status"] == "superseded"
