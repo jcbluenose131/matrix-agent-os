@@ -4,6 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![MCP Compatible](https://img.shields.io/badge/MCP-2024--11--05-green.svg)](https://modelcontextprotocol.io)
+[![M8ven Score](https://m8ven.ai/badge/mcp/jcbluenose131-matrix-agent-os-k8uepv?v=3baf9631d0f526f8ca5aba64ddc992f3)](https://m8ven.ai/mcp/jcbluenose131-matrix-agent-os-k8uepv?s=readme)
 
 > **Local-first multi-agent operating system infrastructure & production vertical agents** — enabling heterogeneous coding agents (**Grok Build**, Antigravity, OpenCode) to share 0-VRAM hybrid memory, a tri-protocol local/xAI inference gateway, per-device GPU locks, and privacy-hardened legal & chief-of-staff workflows.
 
