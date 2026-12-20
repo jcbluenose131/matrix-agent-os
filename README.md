@@ -8,7 +8,7 @@
 
 > **Local-first multi-agent operating system infrastructure & production vertical agents** — enabling heterogeneous coding agents (**Grok Build**, Antigravity, OpenCode) to share 0-VRAM hybrid memory, a tri-protocol local/xAI inference gateway, per-device GPU locks, and privacy-hardened legal & chief-of-staff workflows.
 
-**Live Companion Showcase (Closed-Source Quant Engine)**: [Institutional Quantitative Decision Models Showcase](https://jcbluenose131.github.io/institutional-decision-models/) — interactive multi-agent institutional equity/macro/FX research reports, mathematical methodology whitepaper (CATDI, Net Gamma PDE, Mark-to-Swap Credit Pricing, Asset Ontology Router), and strict out-of-sample cohort calibration ledger.
+**Live Companion Showcase (Research Pipeline in Active Tuning)**: [Institutional Quantitative Decision Models Showcase](https://jcbluenose131.github.io/institutional-decision-models/) — interactive multi-agent equity/macro/FX sample reports, flagship equations (CATDI, Net Gamma PDE, Mark-to-Swap Credit Pricing, Asset Ontology Router), and out-of-sample cohort calibration log. Live parameters and formulas are still being tuned before cleanup and release.
 
 ---
 
@@ -44,7 +44,7 @@ flowchart TB
   subgraph Verticals["Production Vertical Agents"]
     LEG["legaltech-mcp<br/>PII Egress Gate + 47,744-Statute Verifier<br/>+ 7-Tier Normative Conflict Resolver"]
     COS["chief-of-staff<br/>0-Token Deadline Radar + 4-Gate Filter<br/>x Clinical Chronopharmacology Engine"]
-    FIN["08_finance (Private Core)<br/>27 Analysts x 27 Radars x 19 Theories<br/>-> Live Public Showcase on GitHub Pages"]
+    FIN["08_finance (Active Tuning)<br/>27 Analysts x 27 Radars x 19 Theories<br/>-> Live Public Showcase on GitHub Pages"]
   end
 
   subgraph Upstreams["Inference Backends"]
@@ -108,7 +108,7 @@ PYTHONPATH=packages/legaltech-mcp python -m legaltech_mcp.mcp_server
 ## Production Hardware & Calibration Context
 
 - **Local Workstation**: Dual headless GPUs (`RTX 5070 12GB` + `RTX 3080 10GB` = `22 GB` pure compute VRAM, `390W` thermal ceiling, `128 GB` RAM) — `206,513`-token cold prefill at `199.7 tok/s`, decode at `40.9 tok/s`, prefix-reuse at `52.4 tok/s`.
-- **Closed-Source Flagship Domain Module (`08_finance`)**: Deliberately kept private to protect proprietary multi-factor calibration tensors; inspect sanitized live institutional HTML reports, flagship mathematical equations, and cohort backtest calibration on the **[Public Quant Showcase](https://jcbluenose131.github.io/institutional-decision-models/)**.
+- **Quantitative Research Module (`08_finance`)**: Live parameters, thresholds, and full mathematical formulations are still being actively tuned and iterated on; once finalized and cleaned up, they will be published separately. In the meantime, inspect live HTML sample reports, core equations, and the cohort calibration log on the **[Public Quant Showcase](https://jcbluenose131.github.io/institutional-decision-models/)**.
 
 ## License
 
